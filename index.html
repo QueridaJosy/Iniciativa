@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iniciativa</title>
+<link rel="stylesheet" href="bonito.css">
+</head>
+<body>
+
+<div class="divrelativa">
+    <h1 id="inicial">INICIATIVA</h1>
+    <button onclick="addjogador()" id="jogador">Adicionar Jogador</button>
+
+    <div id="personalizar">
+        <p id="Nome">Nome:</p>
+        <input id="texto" type="text">
+        <p>Iniciativa:</p>
+        <input id="dado" type="number">
+        <input id="envio" onclick="enviarJogador()" value="Enviar" type="submit">
+    </div>
+
+    <div id="monstro">
+        <button onclick="addmonstro()" id="addmonstro">Adicionar Monstro</button>
+
+        <div id="personalizarmonstro">
+            <br><br>
+            <p>Nome:</p><input id="nomedomonstro" class="inputa" type="text">
+            <br><br>
+            <p>Vida:</p><input id="vidadomonstro" class="inputa" type="number">
+            <br><br>
+            <input id="enviarmonstro" onclick="enviarMonstro()" type="submit" value="Enviar">
+        </div>
+
+        <!-- LISTA DOS MONSTROS AQUI -->
+        <div id="listamonstros"></div>
+    </div>
+
+    <div id="tela"></div>
+</div>
+
+<div>
+    <textarea placeholder="Anotações" id="anotar"></textarea>
+</div>
+
+<div id="rodadas">
+    <button id="anteriorr" onclick="rodadaAnterior()">Rodada Anterior</button>
+    <button id="proximarr" onclick="proximaRodada()">Próxima Rodada</button>
+</div>
+
+<div id="numerorodada">
+    <p id="turno">0</p>
+</div>
+
+<script>
+let jogadores = [];
+let jogadorAtivo = 0;
+let turno = 0;
+let monstros = [];
+
+/* ============================
+      SISTEMA DE JOGADORES
+   ============================ */
+
+function addjogador(){
+    document.getElementById('personalizar').style.display = "block";
+    document.getElementById('texto').focus();
+}
+
+function enviarJogador(){
+    let nome = document.getElementById('texto').value.trim();
+    let iniciativa = Number(document.getElementById('dado').value);
+
+    if (!nome){ alert("Digite um nome."); return; }
+    if (!Number.isFinite(iniciativa)){ alert("Digite uma iniciativa válida."); return; }
+
+    // novo jogador: manual=false por padrão
+    const novo = { nome, iniciativa, manual: false };
+
+    if(jogadores.length === 0){
+        jogadores.push(novo);
+    } else {
+        // índices dos jogadores que NÃO estão em modo manual (podem ser reordenados)
+        const nonManualIndices = jogadores
+            .map((p,i) => p.manual ? -1 : i)
+            .filter(i => i >= 0);
+
+        if(nonManualIndices.length === 0){
+            // todos estão em manual => só adiciona no final
+            jogadores.push(novo);
+        } else {
+            // procura a posição adequada entre os não-manual (maior iniciativa primeiro)
+            let insertPos = jogadores.length;
+            // percorre os índices não-manual na ordem atual do array
+            for(let k = 0; k < nonManualIndices.length; k++){
+                const idx = nonManualIndices[k];
+                // se o jogador atual tiver iniciativa MENOR que a do novo,
+                // então o novo deve entrar **antes** dele (maior primeiro)
+                if(jogadores[idx].iniciativa < iniciativa){
+                    insertPos = idx;
+                    break;
+                }
+            }
+
+            if(insertPos === jogadores.length){
+                // não encontrou ninguém com iniciativa menor: inserir depois do último nonManual
+                insertPos = nonManualIndices[nonManualIndices.length - 1] + 1;
+            }
+
+            jogadores.splice(insertPos, 0, novo);
+        }
+    }
+
+    // limpa formulário e atualiza UI
+    document.getElementById('personalizar').style.display = "none";
+    document.getElementById('texto').value = "";
+    document.getElementById('dado').value = "";
+
+    jogadorAtivo = 0;
+    mostrarJogadores();
+}
+
+function apagar(index){
+    jogadores.splice(index, 1);
+    if(jogadorAtivo >= jogadores.length) jogadorAtivo = 0;
+    mostrarJogadores();
+}
+
+function mostrarJogadores(){
+    let tela = document.getElementById('tela');
+    tela.innerHTML = "";
+
+    jogadores.forEach((j,index)=>{
+        let div = document.createElement('div');
+        div.className = 'jogador';
+
+        if(index === jogadorAtivo){
+            div.style.border = '2px solid yellow';
+        }
+
+       div.innerHTML = `
+    <p>${j.nome} - ${j.iniciativa}</p>
+
+    <div class="botoes-mover">
+        <button onclick="moverCima(${index})">↑</button>
+        <button onclick="moverBaixo(${index})">↓</button>
+        <button onclick="apagar(${index})">X</button>
+    </div>
+`;
+
+        tela.appendChild(div);
+    });
+}
+
+function proximaRodada(){
+    if(jogadores.length === 0) return;
+    jogadorAtivo = (jogadorAtivo + 1) % jogadores.length;
+    mostrarJogadores();
+    mostrarRodada(event);
+}
+
+function rodadaAnterior(){
+    if(jogadores.length === 0) return;
+    jogadorAtivo = (jogadorAtivo - 1 + jogadores.length) % jogadores.length;
+    mostrarJogadores();
+    mostrarRodada(event);
+}
+
+function mostrarRodada(event){
+    if(jogadorAtivo == 0 && event.target.id === "proximarr"){
+        turno++;
+        document.getElementById('numerorodada').innerHTML = `<p id="turno">${turno}</p>`;
+    }
+    else if(jogadorAtivo == jogadores.length - 1 && event.target.id === "anteriorr"){
+        if(turno > 0){
+            turno--;
+            document.getElementById('numerorodada').innerHTML = `<p id="turno">${turno}</p>`;
+        }
+    }
+}
+
+/* ============================
+      SISTEMA DE MONSTROS
+   ============================ */
+
+function addmonstro(){
+    document.getElementById('personalizarmonstro').style.display = "block";
+}
+
+function enviarMonstro(){
+    let monstro = document.getElementById('nomedomonstro').value.trim();
+    let vida = Number(document.getElementById('vidadomonstro').value);
+
+    if (!monstro){ alert("Digite um nome."); return; }
+    if (!Number.isFinite(vida)){ alert("Digite uma vida válida."); return; }
+
+    monstros.push({monstro, vida});
+
+    document.getElementById('nomedomonstro').value = "";
+    document.getElementById('vidadomonstro').value = "";
+    document.getElementById('personalizarmonstro').style.display = "none";
+
+    mostrarMonstro();
+}
+
+function mostrarMonstro(){
+    let lista = document.getElementById('listamonstros');
+    lista.innerHTML = "";
+
+    monstros.forEach((j,index)=>{
+        let div = document.createElement('div');
+        div.className = 'monstruosos';
+
+        div.innerHTML = ` <br><br>
+            <p>${j.monstro} - ${j.vida}</p>
+            <button onclick="Dano(${index})">Dano</button>
+            <button onclick="apagarmonstro(${index})">X</button>
+        `;
+
+        lista.appendChild(div);
+    });
+}
+
+function apagarmonstro(index){
+    monstros.splice(index,1);
+    mostrarMonstro();
+}
+
+function mostrarMonstro(){
+    let lista = document.getElementById('listamonstros');
+    lista.innerHTML = "";
+
+    monstros.forEach((j,index)=>{
+        let div = document.createElement('div');
+        div.className = 'monstruosos';
+
+        div.innerHTML = `
+            <p>${j.monstro} - ${j.vida}</p>
+            <button onclick="Dano(${index})">Dano</button>
+            <button onclick="apagarmonstro(${index})">X</button>
+        `;
+
+        lista.appendChild(div);
+    });
+}
+
+function Dano(index){
+    // Criar a caixinha DENTRO da div monstro
+    let caixa = document.createElement("div");
+    caixa.className = "dano-box";
+    caixa.style.top = "40%";
+    caixa.style.left = "50%";
+    caixa.style.transform = "translate(-50%, -50%)";
+    caixa.style.background = "pink";
+    caixa.style.padding = "20px";
+    caixa.style.border = "2px solid purple";
+    caixa.style.borderRadius = "10px";
+    caixa.style.zIndex = "9999";
+
+    caixa.innerHTML = `
+        <p style="font-size:20px; color:black;">Alterar vida:</p>
+
+        <select id="operacao${index}" style="font-size:18px;">
+            <option value="-">Dano (-)</option>
+            <option value="+">Cura (+)</option>
+        </select>
+
+        <input id="valorDano${index}" type="number"
+               style="font-size:18px; width:100px; margin-left:10px;">
+
+        <br><br>
+
+        <button onclick="confirmarDano(${index})"
+            style="padding:5px; background-color:purple; color:white; border-radius:8px; cursor:pointer;">
+            Aplicar
+        </button>
+    `;
+
+    document.getElementById('monstro').appendChild(caixa);
+}
+function confirmarDano(index){
+    let operacao = document.getElementById(`operacao${index}`).value;
+    let valor = Number(document.getElementById(`valorDano${index}`).value);
+
+    if(!Number.isFinite(valor)){
+        alert("Digite um número válido.");
+        return;
+    }
+
+    // Define o sinal automaticamente
+    if(operacao === "-"){
+        valor = -valor;  // dano
+    }
+
+    // Se operação for +, fica positivo (cura)
+
+    // Aplica na vida
+    monstros[index].vida += valor;
+
+    // Se vida zerar, remover monstro
+    if(monstros[index].vida <= 0){
+        monstros.splice(index, 1);
+    }
+
+    mostrarMonstro();
+
+    // Remove caixa
+    document.getElementById(`valorDano${index}`).parentElement.remove();
+}
+
+function moverCima(index){
+    if(index === 0) return; // já tá no topo
+
+    // marcar como manual (sai da ordenação automática)
+    jogadores[index].manual = true;
+
+    // troca o jogador com o anterior
+    const temp = jogadores[index];
+    jogadores[index] = jogadores[index - 1];
+    jogadores[index - 1] = temp;
+
+    // ajustar jogadorAtivo se necessário
+    if(jogadorAtivo === index) jogadorAtivo--;
+    else if(jogadorAtivo === index - 1) jogadorAtivo++;
+
+    mostrarJogadores();
+}
+function moverBaixo(index){
+    if(index === jogadores.length - 1) return; // já tá no final
+
+    // marcar como manual (sai da ordenação automática)
+    jogadores[index].manual = true;
+
+    // troca o jogador com o próximo
+    const temp = jogadores[index];
+    jogadores[index] = jogadores[index + 1];
+    jogadores[index + 1] = temp;
+
+    // ajustar jogadorAtivo se necessário
+    if(jogadorAtivo === index) jogadorAtivo++;
+    else if(jogadorAtivo === index + 1) jogadorAtivo--;
+
+    mostrarJogadores();
+}
+
+
+</script>
+
+</body>
+</html>
